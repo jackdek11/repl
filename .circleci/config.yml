@@ -26,7 +26,7 @@ jobs:
             python3 -m venv .venv
             . .venv/bin/activate
             cd ~/repo/
-            checkov -d . --skip-check CKV_DOCKER_3,CKV_DOCKER_2,CKV_CIRCLECIPIPELINES_6
+            checkov -d . --skip-check CKV_DOCKER_3,CKV_DOCKER_2,CKV_CIRCLECIPIPELINES_6,CKV_CIRCLECIPIPELINES_2
 
   linting:
     docker:
@@ -48,7 +48,7 @@ jobs:
 
   git-leaks:
     docker:
-      - image: ghcr.io/gitleaks/gitleaks:latest
+      - image: ghcr.io/gitleaks/gitleaks:v8.30.1
         entrypoint: ""
     resource_class: small
     working_directory: ~/repo

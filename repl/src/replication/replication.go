@@ -1,20 +1,30 @@
-package main
+package replication
 
-func dropAndCreatePublication(conn *pgconn.PgConn) error {
-	_, err := conn.Exec(context.Background(), "DROP PUBLICATION IF EXISTS pglogrepl_demo;")
-	if err != nil {
+import (
+	"context"
+	"log"
+
+	"github.com/jackc/pglogrepl"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+const (
+	OutputPluginPGOutput = "pgoutput"
+	OutputPluginWal2JSON = "wal2json"
+)
+
+func DropAndCreatePublication(conn *pgconn.PgConn) error {
+	if err := conn.Exec(context.Background(), "DROP PUBLICATION IF EXISTS pglogrepl_demo;").Close(); err != nil {
 		return err
 	}
-
-	_, err = conn.Exec(context.Background(), "CREATE PUBLICATION pglogrepl_demo FOR ALL TABLES;")
-	if err != nil {
+	if err := conn.Exec(context.Background(), "CREATE PUBLICATION pglogrepl_demo FOR ALL TABLES;").Close(); err != nil {
 		return err
 	}
 	log.Println("Create publication pglogrepl_demo")
 	return nil
 }
 
-func getPluginArguments(outputPlugin string) []string {
+func GetPluginArguments(outputPlugin string) []string {
 	switch outputPlugin {
 	case OutputPluginPGOutput:
 		return []string{"proto_version '1'", "publication_names 'pglogrepl_demo'"}
@@ -26,18 +36,18 @@ func getPluginArguments(outputPlugin string) []string {
 	return nil
 }
 
-func createReplicationSlot(conn *pgconn.PgConn, slotName, outputPlugin string) error {
+func CreateReplicationSlot(conn *pgconn.PgConn, slotName, outputPlugin string) error {
 	options := pglogrepl.CreateReplicationSlotOptions{Temporary: true}
 	_, err := pglogrepl.CreateReplicationSlot(context.Background(), conn, slotName, outputPlugin, options)
 	return err
 }
 
-func startReplication(conn *pgconn.PgConn, slotName, xLogPos string, pluginArguments []string) error {
+func StartReplication(conn *pgconn.PgConn, slotName string, xLogPos pglogrepl.LSN, pluginArguments []string) error {
 	options := pglogrepl.StartReplicationOptions{PluginArgs: pluginArguments}
 	return pglogrepl.StartReplication(context.Background(), conn, slotName, xLogPos, options)
 }
 
-func sendStandbyStatusUpdate(conn *pgconn.PgConn, xLogPos string) error {
+func SendStandbyStatusUpdate(conn *pgconn.PgConn, xLogPos pglogrepl.LSN) error {
 	statusUpdate := pglogrepl.StandbyStatusUpdate{WALWritePosition: xLogPos}
 	return pglogrepl.SendStandbyStatusUpdate(context.Background(), conn, statusUpdate)
 }

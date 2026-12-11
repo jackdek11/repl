@@ -1,7 +1,13 @@
-package main
+package messagehandling
 
+import (
+	"log"
 
-func handleInsertMessage(msg *pglogrepl.InsertMessage, relations map[uint32]*pglogrepl.RelationMessage) {
+	"github.com/jackdek11/repl/src/decode"
+	"github.com/jackc/pglogrepl"
+)
+
+func HandleInsertMessage(msg *pglogrepl.InsertMessage, relations map[uint32]*pglogrepl.RelationMessage) {
 	rel, ok := relations[msg.RelationID]
 	if !ok {
 		log.Fatalf("unknown relation ID %d", msg.RelationID)
@@ -15,7 +21,7 @@ func handleInsertMessage(msg *pglogrepl.InsertMessage, relations map[uint32]*pgl
 		case 'u': // unchanged toast
 			// This TOAST value was not changed. TOAST values are not stored in the tuple, and logical replication doesn't want to spend a disk read to fetch its value for you.
 		case 't': //text
-			val, err := decodeTextColumnData(col.Data, rel.Columns[idx].DataType)
+			val, err := decode.DecodeTextColumnData(col.Data, rel.Columns[idx].DataType)
 			if err != nil {
 				log.Fatalln("error decoding column data:", err)
 			}
