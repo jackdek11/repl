@@ -6,10 +6,11 @@ import (
 	"log"
 	"time"
 
+	"github.com/jackdek11/repl/src/message_handling"
+	repl "github.com/jackdek11/repl/src/replication"
 	"github.com/jackc/pglogrepl"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgproto3"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const (
@@ -17,8 +18,8 @@ const (
 )
 
 const (
-	OutputPluginPGOutput = "pgoutput"
-	OutputPluginWal2JSON = "wal2json"
+	OutputPluginPGOutput = repl.OutputPluginPGOutput
+	OutputPluginWal2JSON = repl.OutputPluginWal2JSON
 )
 
 func main() {
@@ -30,11 +31,11 @@ func main() {
 	}
 	defer conn.Close(context.Background())
 
-	if err := dropAndCreatePublication(conn); err != nil {
+	if err := repl.DropAndCreatePublication(conn); err != nil {
 		log.Fatalln("failed to drop or create publication:", err)
 	}
 
-	pluginArguments := getPluginArguments(outputPlugin)
+	pluginArguments := repl.GetPluginArguments(outputPlugin)
 
 	sysident, err := pglogrepl.IdentifySystem(context.Background(), conn)
 	if err != nil {
@@ -43,17 +44,11 @@ func main() {
 	log.Println("SystemID:", sysident.SystemID, "Timeline:", sysident.Timeline, "XLogPos:", sysident.XLogPos, "DBName:", sysident.DBName)
 
 	slotName := "pglogrepl_demo"
-	if err := createReplicationSlot(conn, slotName, outputPlugin); err != nil {
+	if err := repl.CreateReplicationSlot(conn, slotName, outputPlugin); err != nil {
 		log.Fatalln("CreateReplicationSlot failed:", err)
 	}
-	defer func() {
-		if err := conn.Exec(context.Background(), "DROP_REPLICATION_SLOT "+slotName).Close(context.Background()); err != nil {
-			log.Println("failed to drop replication slot:", err)
-		}
-		log.Println("Dropped replication slot:", slotName)
-	}()
 
-	if err := startReplication(conn, slotName, sysident.XLogPos, pluginArguments); err != nil {
+	if err := repl.StartReplication(conn, slotName, sysident.XLogPos, pluginArguments); err != nil {
 		log.Fatalln("StartReplication failed:", err)
 	}
 	log.Println("Logical replication started on slot", slotName)
@@ -62,11 +57,10 @@ func main() {
 	standbyMessageTimeout := time.Second * 10
 	nextStandbyMessageDeadline := time.Now().Add(standbyMessageTimeout)
 	relations := map[uint32]*pglogrepl.RelationMessage{}
-	typeMap := pgtype.NewMap()
 
 	for {
 		if time.Now().After(nextStandbyMessageDeadline) {
-			if err := sendStandbyStatusUpdate(conn, clientXLogPos); err != nil {
+			if err := repl.SendStandbyStatusUpdate(conn, clientXLogPos); err != nil {
 				log.Fatalln("SendStandbyStatusUpdate failed:", err)
 			}
 			log.Println("Sent Standby status message")
@@ -126,7 +120,7 @@ func main() {
 			case *pglogrepl.CommitMessage:
 
 			case *pglogrepl.InsertMessage:
-				handleInsertMessage(logicalMsg, relations)
+				messagehandling.HandleInsertMessage(logicalMsg, relations)
 
 			case *pglogrepl.UpdateMessage:
 				// ...

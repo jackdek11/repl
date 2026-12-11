@@ -5,6 +5,7 @@
 *.so
 *.dylib
 .idea/
+.vscode/
 pgdata/
 pgdata_replica/
 venv/
