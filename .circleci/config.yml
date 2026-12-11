@@ -47,16 +47,17 @@ jobs:
             yamllint .
 
   git-leaks:
-    machine:
-      image: ubuntu-2204:2022.07.1
+    docker:
+      - image: ghcr.io/gitleaks/gitleaks:latest
+        entrypoint: ""
+    resource_class: small
     working_directory: ~/repo
     steps:
       - checkout
       - run:
           name: Scan for gitLeaks
           command: |
-            docker run -v ~/repo:/path zricethezav/gitleaks:latest detect --source="/path" -v
-
+            gitleaks detect --source=. -v
 
   publish-repl:
     machine:
